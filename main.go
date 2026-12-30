@@ -15,7 +15,7 @@ func main() {
 	}
 	startErr := srv.Start()
 	if startErr != nil {
-		slog.Error("Server Cannot be started:", slog.Any("error", srvErr.Error()))
+		slog.Error("Server Cannot be started:", slog.Any("error", startErr.Error()))
 		return
 	}
 }

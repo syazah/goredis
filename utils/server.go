@@ -49,13 +49,13 @@ func (srv *Server) Start() error {
 	go broadcast(srv)
 	for {
 		cnn, err := srv.LN.Accept()
-		peer := &Peer{
-			cnn:    cnn,
-			outbox: make(chan string),
-		}
 		if err != nil {
 			slog.Error("Something went wrong while accepting connection: ", slog.Any("error", err))
 			return err
+		}
+		peer := &Peer{
+			cnn:    cnn,
+			outbox: make(chan string, 64),
 		}
 		go handleConnection(peer, srv)
 	}
@@ -98,12 +98,16 @@ func broadcast(srv *Server) {
 			delete(srv.peers, peer.cnn.RemoteAddr().String())
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
 		case currMsg := <-srv.peerMsg:
-			for _, v := range srv.peers {
-				if v.cnn != currMsg.peer.cnn {
-					go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
-				}
-			}
+			writer(currMsg.peer)
+		}
+	}
+}
 
+func writer(peer *Peer) {
+	for value := range peer.outbox {
+		_, err := peer.cnn.Write([]byte(value))
+		if err != nil {
+			peer.cnn.Close()
 		}
 	}
 }
