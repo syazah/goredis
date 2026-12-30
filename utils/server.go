@@ -94,20 +94,23 @@ func broadcast(srv *Server) {
 		case peer := <-srv.clientJoined:
 			srv.peers[peer.cnn.RemoteAddr().String()] = peer
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+
 		case peer := <-srv.clientLeft:
 			delete(srv.peers, peer.cnn.RemoteAddr().String())
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+
 		case currMsg := <-srv.peerMsg:
-			writer(currMsg.peer)
+			for _, v := range srv.peers {
+				if currMsg.peer != v {
+					go writer(v)
+				}
+			}
 		}
 	}
 }
 
 func writer(peer *Peer) {
 	for value := range peer.outbox {
-		_, err := peer.cnn.Write([]byte(value))
-		if err != nil {
-			peer.cnn.Close()
-		}
+		peer.cnn.Write([]byte(value))
 	}
 }
