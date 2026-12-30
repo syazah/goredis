@@ -10,8 +10,12 @@ func main() {
 		LnPort: ":3000",
 	})
 	if srvErr != nil {
+		slog.Error("Server Cannot be fetched:", slog.Any("error", srvErr.Error()))
+		return
+	}
+	startErr := srv.Start()
+	if startErr != nil {
 		slog.Error("Server Cannot be started:", slog.Any("error", srvErr.Error()))
 		return
 	}
-	srv.Start()
 }

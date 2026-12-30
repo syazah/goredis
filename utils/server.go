@@ -82,23 +82,24 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 		}
 
 		msg := string(buffer[:n])
-		srv.mx.Lock()
 		srv.peerMsg <- PeerMsg{
 			peer: Peer{
 				cnn: cnn,
 			},
 			message: msg,
 		}
-		srv.mx.Unlock()
 	}
 }
 
 func Broadcast(srv *Server) {
+
 	for currMsg := range srv.peerMsg {
+		srv.mx.Lock()
 		for _, v := range srv.peers {
 			if v.cnn != currMsg.peer.cnn {
-				v.cnn.Write([]byte(v.cnn.RemoteAddr().String() + " " + currMsg.message))
+				go v.cnn.Write([]byte(v.cnn.LocalAddr().String() + " " + currMsg.message))
 			}
 		}
+		srv.mx.Unlock()
 	}
 }
