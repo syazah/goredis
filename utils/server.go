@@ -95,14 +95,13 @@ func Broadcast(srv *Server) {
 		case clientConn := <-srv.clientLeft:
 			delete(srv.peers, clientConn.RemoteAddr().String())
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
-		case <-srv.peerMsg:
-			for currMsg := range srv.peerMsg {
-				for _, v := range srv.peers {
-					if v.cnn != currMsg.peer.cnn {
-						go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
-					}
+		case currMsg := <-srv.peerMsg:
+			for _, v := range srv.peers {
+				if v.cnn != currMsg.peer.cnn {
+					go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
 				}
 			}
+
 		}
 	}
 }
