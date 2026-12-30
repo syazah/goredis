@@ -15,12 +15,13 @@ type Config struct {
 type Server struct {
 	Cnf          Config
 	LN           net.Listener
-	peers        map[string]Peer
+	peers        map[string]*Peer
 	peerMsg      chan PeerMsg
-	clientJoined chan net.Conn
-	clientLeft   chan net.Conn
+	clientJoined chan *Peer
+	clientLeft   chan *Peer
 }
 
+// Getting the server
 func GetServer(cnf Config) (*Server, error) {
 	if len(cnf.LnPort) == 0 {
 		cnf.LnPort = DefaultServerPort
@@ -36,36 +37,41 @@ func GetServer(cnf Config) (*Server, error) {
 	return &Server{
 		Cnf:          cnf,
 		LN:           ln,
-		peers:        make(map[string]Peer),
+		peers:        make(map[string]*Peer),
 		peerMsg:      make(chan PeerMsg),
-		clientJoined: make(chan net.Conn),
-		clientLeft:   make(chan net.Conn),
+		clientJoined: make(chan *Peer),
+		clientLeft:   make(chan *Peer),
 	}, nil
 }
 
+// Starting the server
 func (srv *Server) Start() error {
-	go Broadcast(srv)
+	go broadcast(srv)
 	for {
 		cnn, err := srv.LN.Accept()
+		peer := &Peer{
+			cnn:    cnn,
+			outbox: make(chan string),
+		}
 		if err != nil {
 			slog.Error("Something went wrong while accepting connection: ", slog.Any("error", err))
 			return err
 		}
-		go HandleConnection(cnn, srv)
+		go handleConnection(peer, srv)
 	}
 }
 
-func HandleConnection(cnn net.Conn, srv *Server) {
+func handleConnection(peer *Peer, srv *Server) {
 	defer func() {
-		srv.clientLeft <- cnn
-		cnn.Close()
+		srv.clientLeft <- peer
+		peer.cnn.Close()
 	}()
 
-	srv.clientJoined <- cnn
+	srv.clientJoined <- peer
 	buffer := make([]byte, 1024)
 
 	for {
-		n, readErr := cnn.Read(buffer)
+		n, readErr := peer.cnn.Read(buffer)
 		if readErr != nil {
 			if readErr == io.EOF {
 				return
@@ -76,24 +82,20 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 
 		msg := string(buffer[:n])
 		srv.peerMsg <- PeerMsg{
-			peer: Peer{
-				cnn: cnn,
-			},
+			peer:    peer,
 			message: msg,
 		}
 	}
 }
 
-func Broadcast(srv *Server) {
+func broadcast(srv *Server) {
 	for {
 		select {
-		case clientConn := <-srv.clientJoined:
-			srv.peers[clientConn.RemoteAddr().String()] = Peer{
-				cnn: clientConn,
-			}
+		case peer := <-srv.clientJoined:
+			srv.peers[peer.cnn.RemoteAddr().String()] = peer
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
-		case clientConn := <-srv.clientLeft:
-			delete(srv.peers, clientConn.RemoteAddr().String())
+		case peer := <-srv.clientLeft:
+			delete(srv.peers, peer.cnn.RemoteAddr().String())
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
 		case currMsg := <-srv.peerMsg:
 			for _, v := range srv.peers {

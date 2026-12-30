@@ -8,6 +8,6 @@ type Peer struct {
 }
 
 type PeerMsg struct {
-	peer    Peer
+	peer    *Peer
 	message string
 }
