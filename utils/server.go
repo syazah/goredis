@@ -92,12 +92,11 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 }
 
 func Broadcast(srv *Server) {
-
 	for currMsg := range srv.peerMsg {
 		srv.mx.Lock()
 		for _, v := range srv.peers {
 			if v.cnn != currMsg.peer.cnn {
-				go v.cnn.Write([]byte(v.cnn.LocalAddr().String() + " " + currMsg.message))
+				go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
 			}
 		}
 		srv.mx.Unlock()
