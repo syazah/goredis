@@ -1,10 +1,17 @@
 package main
 
-import "goredis/utils"
+import (
+	"goredis/utils"
+	"log/slog"
+)
 
 func main() {
-	srv := utils.GetServer(utils.Config{
+	srv, srvErr := utils.GetServer(utils.Config{
 		LnPort: ":3000",
 	})
+	if srvErr != nil {
+		slog.Error("Server Cannot be started:", slog.Any("error", srvErr.Error()))
+		return
+	}
 	srv.Start()
 }
