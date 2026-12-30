@@ -3,7 +3,8 @@ package utils
 import "net"
 
 type Peer struct {
-	cnn net.Conn
+	cnn    net.Conn
+	outbox chan string
 }
 
 type PeerMsg struct {

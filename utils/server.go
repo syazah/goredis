@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"sync"
 )
 
 const DefaultServerPort = ":3000"
@@ -14,11 +13,12 @@ type Config struct {
 	LnPort string
 }
 type Server struct {
-	Cnf     Config
-	LN      net.Listener
-	peers   map[string]Peer
-	mx      sync.Mutex
-	peerMsg chan PeerMsg
+	Cnf          Config
+	LN           net.Listener
+	peers        map[string]Peer
+	peerMsg      chan PeerMsg
+	clientJoined chan net.Conn
+	clientLeft   chan net.Conn
 }
 
 func GetServer(cnf Config) (*Server, error) {
@@ -34,10 +34,12 @@ func GetServer(cnf Config) (*Server, error) {
 	slog.Info(fmt.Sprintf("Server is listening on port: %s 🚀", cnf.LnPort))
 
 	return &Server{
-		Cnf:     cnf,
-		LN:      ln,
-		peers:   make(map[string]Peer),
-		peerMsg: make(chan PeerMsg),
+		Cnf:          cnf,
+		LN:           ln,
+		peers:        make(map[string]Peer),
+		peerMsg:      make(chan PeerMsg),
+		clientJoined: make(chan net.Conn),
+		clientLeft:   make(chan net.Conn),
 	}, nil
 }
 
@@ -55,20 +57,11 @@ func (srv *Server) Start() error {
 
 func HandleConnection(cnn net.Conn, srv *Server) {
 	defer func() {
-		srv.mx.Lock()
-		delete(srv.peers, cnn.RemoteAddr().String())
-		slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
-		srv.mx.Unlock()
+		srv.clientLeft <- cnn
 		cnn.Close()
 	}()
 
-	srv.mx.Lock()
-	srv.peers[cnn.RemoteAddr().String()] = Peer{
-		cnn: cnn,
-	}
-	slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
-	srv.mx.Unlock()
-
+	srv.clientJoined <- cnn
 	buffer := make([]byte, 1024)
 
 	for {
@@ -92,13 +85,24 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 }
 
 func Broadcast(srv *Server) {
-	for currMsg := range srv.peerMsg {
-		srv.mx.Lock()
-		for _, v := range srv.peers {
-			if v.cnn != currMsg.peer.cnn {
-				go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
+	for {
+		select {
+		case clientConn := <-srv.clientJoined:
+			srv.peers[clientConn.RemoteAddr().String()] = Peer{
+				cnn: clientConn,
+			}
+			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+		case clientConn := <-srv.clientLeft:
+			delete(srv.peers, clientConn.RemoteAddr().String())
+			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+		case <-srv.peerMsg:
+			for currMsg := range srv.peerMsg {
+				for _, v := range srv.peers {
+					if v.cnn != currMsg.peer.cnn {
+						go v.cnn.Write([]byte(currMsg.peer.cnn.RemoteAddr().String() + " " + currMsg.message))
+					}
+				}
 			}
 		}
-		srv.mx.Unlock()
 	}
 }
