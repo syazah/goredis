@@ -53,7 +53,10 @@ func HandleConnection(cnn net.Conn) {
 	buffer := make([]byte, 1024)
 	for {
 		n, readErr := cnn.Read(buffer)
-		if readErr != nil && readErr != io.EOF {
+		if readErr != nil {
+			if readErr == io.EOF {
+				return
+			}
 			slog.Error("Something went wrong while reading: ", slog.Any("error", readErr))
 			return
 		}
@@ -61,7 +64,7 @@ func HandleConnection(cnn net.Conn) {
 		msg := string(buffer[:n])
 
 		_, writeErr := cnn.Write([]byte("Recieved Message " + msg))
-		if writeErr != nil && writeErr != io.EOF {
+		if writeErr != nil {
 			slog.Error("Something went wrong while writing: ", slog.Any("error", writeErr))
 			return
 		}
