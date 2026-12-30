@@ -66,7 +66,7 @@ func handleConnection(peer *Peer, srv *Server) {
 		srv.clientLeft <- peer
 		peer.cnn.Close()
 	}()
-
+	go writer(peer)
 	srv.clientJoined <- peer
 	buffer := make([]byte, 1024)
 
@@ -102,7 +102,7 @@ func broadcast(srv *Server) {
 		case currMsg := <-srv.peerMsg:
 			for _, v := range srv.peers {
 				if currMsg.peer != v {
-					go writer(v)
+					v.outbox <- currMsg.message
 				}
 			}
 		}
