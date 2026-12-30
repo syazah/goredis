@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"sync"
 )
 
 const DefaultServerPort = ":3000"
@@ -13,8 +14,10 @@ type Config struct {
 	LnPort string
 }
 type Server struct {
-	Cnf Config
-	LN  net.Listener
+	Cnf   Config
+	LN    net.Listener
+	peers map[string]Peers
+	mx    sync.Mutex
 }
 
 func GetServer(cnf Config) (*Server, error) {
@@ -28,8 +31,9 @@ func GetServer(cnf Config) (*Server, error) {
 	}
 	slog.Info(fmt.Sprintf("Server is listening on port: %s 🚀", cnf.LnPort))
 	return &Server{
-		Cnf: cnf,
-		LN:  ln,
+		Cnf:   cnf,
+		LN:    ln,
+		peers: make(map[string]Peers),
 	}, nil
 }
 
@@ -40,17 +44,28 @@ func (srv *Server) Start() error {
 			slog.Error("Something went wrong while accepting connection: ", slog.Any("error", err))
 			return err
 		}
-		slog.Info(
-			"Server accepted connection",
-			slog.String("client", cnn.RemoteAddr().String()),
-		)
-		go HandleConnection(cnn)
+		go HandleConnection(cnn, srv)
 	}
 }
 
-func HandleConnection(cnn net.Conn) {
-	defer cnn.Close()
+func HandleConnection(cnn net.Conn, srv *Server) {
+	defer func() {
+		srv.mx.Lock()
+		delete(srv.peers, cnn.RemoteAddr().String())
+		srv.mx.Unlock()
+		slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+		cnn.Close()
+	}()
+
+	srv.mx.Lock()
+	srv.peers[cnn.RemoteAddr().String()] = Peers{
+		cnn: cnn,
+	}
+	slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+	srv.mx.Unlock()
+	
 	buffer := make([]byte, 1024)
+
 	for {
 		n, readErr := cnn.Read(buffer)
 		if readErr != nil {
