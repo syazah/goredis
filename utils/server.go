@@ -52,8 +52,8 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 	defer func() {
 		srv.mx.Lock()
 		delete(srv.peers, cnn.RemoteAddr().String())
-		srv.mx.Unlock()
 		slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
+		srv.mx.Unlock()
 		cnn.Close()
 	}()
 
@@ -63,7 +63,7 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 	}
 	slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
 	srv.mx.Unlock()
-	
+
 	buffer := make([]byte, 1024)
 
 	for {
