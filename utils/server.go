@@ -26,13 +26,13 @@ func GetServer(cnf Config) (*Server, error) {
 		cnf.LnPort = DefaultServerPort
 	}
 	ln, err := net.Listen("tcp", cnf.LnPort)
-	
+
 	if err != nil {
 		slog.Error("Something went wrong while listening: ", slog.Any("error", err))
 		return nil, err
 	}
 	slog.Info(fmt.Sprintf("Server is listening on port: %s 🚀", cnf.LnPort))
-	
+
 	return &Server{
 		Cnf:     cnf,
 		LN:      ln,
@@ -82,28 +82,22 @@ func HandleConnection(cnn net.Conn, srv *Server) {
 		}
 
 		msg := string(buffer[:n])
-
-		_, writeErr := cnn.Write([]byte("Recieved Message " + msg))
+		srv.mx.Lock()
 		srv.peerMsg <- PeerMsg{
 			peer: Peer{
 				cnn: cnn,
 			},
 			message: msg,
 		}
-		if writeErr != nil {
-			slog.Error("Something went wrong while writing: ", slog.Any("error", writeErr))
-			return
-		}
+		srv.mx.Unlock()
 	}
 }
 
 func Broadcast(srv *Server) {
-	peermsg := srv.peerMsg
-	peerMap := srv.peers
-	for currMsg := range peermsg {
-		for _, v := range peerMap {
+	for currMsg := range srv.peerMsg {
+		for _, v := range srv.peers {
 			if v.cnn != currMsg.peer.cnn {
-				v.cnn.Write([]byte(currMsg.message))
+				v.cnn.Write([]byte(v.cnn.RemoteAddr().String() + " " + currMsg.message))
 			}
 		}
 	}
