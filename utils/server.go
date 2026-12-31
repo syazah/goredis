@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 )
 
 const DefaultServerPort = ":3000"
@@ -122,18 +123,21 @@ func performStoreOperation(commandsArray []string, store map[string]string) stri
 	}
 	operation := commandsArray[0]
 	key := commandsArray[1]
-	var value string
+	var value string = ""
 	if len(commandsArray) > 2 {
 		value = commandsArray[2]
 	}
-	switch operation {
+	switch strings.ToUpper(operation) {
 	case "SET":
+		if value == "" {
+			return "-ERR invalid ask, value not provided\r\n"
+		}
 		store[key] = value
 		return "+OK\r\n"
 	case "GET":
 		getValue, ok := store[key]
 		if ok != true {
-			return "-ERR result not found\r\n"
+			return "+OK, not found\r\n"
 		}
 		return fmt.Sprintf("$%d\r\n%s\r\n", len(getValue), getValue)
 
