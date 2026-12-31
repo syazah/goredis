@@ -130,10 +130,17 @@ func performStoreOperation(commandsArray []string, store map[string]string) (str
 	if len(commandsArray) > 2 {
 		value = commandsArray[2]
 	}
-	switch {
-	case operation == "SET":
+	switch operation {
+	case "SET":
 		store[key] = value
 		return "+OK\r\n", nil
+	case "GET":
+		getValue, ok := store[key]
+		if ok != true {
+			return "", errors.New("Something went wrong while getting the key")
+		}
+		return fmt.Sprintf("$%d\r\n%s\r\n", len(getValue), getValue), nil
+
 	default:
 		return "", nil
 	}
