@@ -2,14 +2,16 @@ package utils
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"strconv"
 	"strings"
 )
 
-func ParseCommands(r io.Reader) ([]string, error) {
+const LIMIT int = 1000
+
+func ParseCommands(reader *bufio.Reader) ([]string, error) {
 	var commandsArray []string
-	reader := bufio.NewReader(r)
 	numberOfCommands, err := readLength(reader)
 	if err != nil || numberOfCommands == 0 {
 		return commandsArray, err
@@ -31,7 +33,7 @@ func ParseCommands(r io.Reader) ([]string, error) {
 			return commandsArray, clrfErr
 		}
 	}
-	
+
 	return commandsArray, nil
 }
 
@@ -40,9 +42,19 @@ func readLength(reader *bufio.Reader) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	length, err := strconv.Atoi(strings.TrimSuffix(line, "\r\n")[1:])
+	trimmedSuffix := strings.TrimSuffix(line, "\r\n")
+	if trimmedSuffix == "" {
+		return 0, errors.New("No length found")
+	}
+	if trimmedSuffix[0:] != "*" && trimmedSuffix[0:] != "$" {
+		return 0, errors.New("Currect prefix not present")
+	}
+	length, err := strconv.Atoi(trimmedSuffix[1:])
 	if err != nil {
 		return 0, err
+	}
+	if length < 0 || length > LIMIT {
+		return 0, errors.New("length is not in the correct range")
 	}
 	return length, nil
 }
