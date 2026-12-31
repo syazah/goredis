@@ -129,7 +129,7 @@ func performStoreOperation(commandsArray []string, store map[string]string) stri
 	}
 	switch strings.ToUpper(operation) {
 	case "SET":
-		if value == "" {
+		if len(commandsArray) <= 2 {
 			return "-ERR invalid ask, value not provided\r\n"
 		}
 		store[key] = value
@@ -137,7 +137,7 @@ func performStoreOperation(commandsArray []string, store map[string]string) stri
 	case "GET":
 		getValue, ok := store[key]
 		if ok != true {
-			return "+OK, not found\r\n"
+			return "$-1\r\n"
 		}
 		return fmt.Sprintf("$%d\r\n%s\r\n", len(getValue), getValue)
 
