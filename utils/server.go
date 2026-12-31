@@ -1,10 +1,12 @@
 package utils
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 )
 
 const DefaultServerPort = ":3000"
@@ -68,10 +70,11 @@ func handleConnection(peer *Peer, srv *Server) {
 	}()
 	go writer(peer)
 	srv.clientJoined <- peer
-	buffer := make([]byte, 1024)
+
+	reader := bufio.NewReader(peer.cnn)
 
 	for {
-		n, readErr := peer.cnn.Read(buffer)
+		commandsArray, readErr := ParseCommands(reader)
 		if readErr != nil {
 			if readErr == io.EOF {
 				return
@@ -80,10 +83,9 @@ func handleConnection(peer *Peer, srv *Server) {
 			return
 		}
 
-		msg := string(buffer[:n])
 		srv.peerMsg <- PeerMsg{
 			peer:    peer,
-			message: msg,
+			message: commandsArray,
 		}
 	}
 }
@@ -116,7 +118,7 @@ func broadcast(srv *Server) {
 
 func writer(peer *Peer) {
 	for value := range peer.outbox {
-		_, err := peer.cnn.Write([]byte(peer.cnn.RemoteAddr().String() + value))
+		_, err := peer.cnn.Write([]byte(peer.cnn.RemoteAddr().String() + strings.Join(value, " ")))
 		if err != nil {
 			slog.Error("Got error while writing for peer", slog.Any(":", peer.cnn))
 			peer.cnn.Close()
