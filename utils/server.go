@@ -14,6 +14,7 @@ const DefaultServerPort = ":3000"
 type Config struct {
 	LnPort string
 }
+
 type Server struct {
 	Cnf          Config
 	LN           net.Listener
@@ -132,7 +133,7 @@ func performStoreOperation(commandsArray []string, store map[string]string) (str
 	switch {
 	case operation == "SET":
 		store[key] = value
-		return "Value is set !!", nil
+		return "+OK\r\n", nil
 	default:
 		return "", nil
 	}
@@ -140,7 +141,7 @@ func performStoreOperation(commandsArray []string, store map[string]string) (str
 
 func writer(peer *Peer) {
 	for value := range peer.outbox {
-		_, err := peer.cnn.Write([]byte(peer.cnn.LocalAddr().String() + value))
+		_, err := peer.cnn.Write([]byte(value))
 		if err != nil {
 			slog.Error("Got error while writing for peer", slog.Any(":", peer.cnn))
 			peer.cnn.Close()
