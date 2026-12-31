@@ -102,13 +102,12 @@ func broadcast(srv *Server) {
 
 		case currMsg := <-srv.peerMsg:
 			for _, v := range srv.peers {
-				select {
-				case v.outbox <- currMsg.message:
-					if v.cnn != currMsg.peer.cnn {
-						v.outbox <- currMsg.message
+				if v.cnn != currMsg.peer.cnn {
+					select {
+					case v.outbox <- currMsg.message:
+					default:
+						v.cnn.Close()
 					}
-				default:
-					v.cnn.Close()
 				}
 			}
 		}
