@@ -102,8 +102,13 @@ func broadcast(srv *Server) {
 
 		case currMsg := <-srv.peerMsg:
 			for _, v := range srv.peers {
-				if currMsg.peer != v {
-					v.outbox <- currMsg.message
+				select {
+				case v.outbox <- currMsg.message:
+					if v.cnn != currMsg.peer.cnn {
+						v.outbox <- currMsg.message
+					}
+				default:
+					v.cnn.Close()
 				}
 			}
 		}
@@ -115,7 +120,7 @@ func writer(peer *Peer) {
 		_, err := peer.cnn.Write([]byte(peer.cnn.RemoteAddr().String() + value))
 		if err != nil {
 			slog.Error("Got error while writing for peer", slog.Any(":", peer.cnn))
-			return
+			peer.cnn.Close()
 		}
 	}
 }
