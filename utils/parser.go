@@ -46,7 +46,7 @@ func readLength(reader *bufio.Reader) (int, error) {
 	if trimmedSuffix == "" {
 		return 0, errors.New("No length found")
 	}
-	if trimmedSuffix[0:] != "*" && trimmedSuffix[0:] != "$" {
+	if trimmedSuffix[0] != '*' && trimmedSuffix[0] != '$' {
 		return 0, errors.New("Currect prefix not present")
 	}
 	length, err := strconv.Atoi(trimmedSuffix[1:])
