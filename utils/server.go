@@ -57,7 +57,7 @@ func (srv *Server) Start() error {
 		}
 		peer := &Peer{
 			cnn:    cnn,
-			outbox: make(chan string, 64),
+			outbox: make(chan []string, 64),
 		}
 		go handleConnection(peer, srv)
 	}
