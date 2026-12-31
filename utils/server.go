@@ -21,6 +21,7 @@ type Server struct {
 	peerMsg      chan PeerMsg
 	clientJoined chan *Peer
 	clientLeft   chan *Peer
+	store        map[string]string
 }
 
 // Getting the server
@@ -103,14 +104,11 @@ func broadcast(srv *Server) {
 			slog.Info("Number Of Clients: ", slog.Any("connected", len(srv.peers)))
 
 		case currMsg := <-srv.peerMsg:
-			for _, v := range srv.peers {
-				if v.cnn != currMsg.peer.cnn {
-					select {
-					case v.outbox <- currMsg.message:
-					default:
-						v.cnn.Close()
-					}
-				}
+			v := srv.peers[currMsg.peer.cnn.RemoteAddr().String()]
+			select {
+			case v.outbox <- currMsg.message:
+			default:
+				v.cnn.Close()
 			}
 		}
 	}
