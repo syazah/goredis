@@ -2,7 +2,6 @@ package utils
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -107,10 +106,7 @@ func broadcast(srv *Server) {
 
 		case currMsg := <-srv.peerMsg:
 			v := srv.peers[currMsg.peer.cnn.RemoteAddr().String()]
-			result, resultErr := performStoreOperation(currMsg.message, srv.store)
-			if resultErr != nil {
-				v.cnn.Close()
-			}
+			result := performStoreOperation(currMsg.message, srv.store)
 			select {
 			case v.outbox <- result:
 			default:
@@ -120,9 +116,9 @@ func broadcast(srv *Server) {
 	}
 }
 
-func performStoreOperation(commandsArray []string, store map[string]string) (string, error) {
+func performStoreOperation(commandsArray []string, store map[string]string) string {
 	if len(commandsArray) < 2 {
-		return "", errors.New("Invalid size for commands array")
+		return "-ERR wrong number of arguments\r\n"
 	}
 	operation := commandsArray[0]
 	key := commandsArray[1]
@@ -133,16 +129,16 @@ func performStoreOperation(commandsArray []string, store map[string]string) (str
 	switch operation {
 	case "SET":
 		store[key] = value
-		return "+OK\r\n", nil
+		return "+OK\r\n"
 	case "GET":
 		getValue, ok := store[key]
 		if ok != true {
-			return "", errors.New("Something went wrong while getting the key")
+			return "-ERR result not found\r\n"
 		}
-		return fmt.Sprintf("$%d\r\n%s\r\n", len(getValue), getValue), nil
+		return fmt.Sprintf("$%d\r\n%s\r\n", len(getValue), getValue)
 
 	default:
-		return "", nil
+		return "-ERR invalid ask\r\n"
 	}
 }
 
