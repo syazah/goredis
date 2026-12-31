@@ -3,3 +3,6 @@ run:
 
 dev:
 	@go run -race main.go
+
+test:
+	@go test ./
