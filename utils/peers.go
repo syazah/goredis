@@ -4,7 +4,7 @@ import "net"
 
 type Peer struct {
 	cnn    net.Conn
-	outbox chan []string
+	outbox chan string
 }
 
 type PeerMsg struct {

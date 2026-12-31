@@ -2,11 +2,11 @@ package utils
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
-	"strings"
 )
 
 const DefaultServerPort = ":3000"
@@ -44,6 +44,7 @@ func GetServer(cnf Config) (*Server, error) {
 		peerMsg:      make(chan PeerMsg),
 		clientJoined: make(chan *Peer),
 		clientLeft:   make(chan *Peer),
+		store:        make(map[string]string),
 	}, nil
 }
 
@@ -58,7 +59,7 @@ func (srv *Server) Start() error {
 		}
 		peer := &Peer{
 			cnn:    cnn,
-			outbox: make(chan []string, 64),
+			outbox: make(chan string, 64),
 		}
 		go handleConnection(peer, srv)
 	}
@@ -105,8 +106,12 @@ func broadcast(srv *Server) {
 
 		case currMsg := <-srv.peerMsg:
 			v := srv.peers[currMsg.peer.cnn.RemoteAddr().String()]
+			result, resultErr := performStoreOperation(currMsg.message, srv.store)
+			if resultErr != nil {
+				v.cnn.Close()
+			}
 			select {
-			case v.outbox <- currMsg.message:
+			case v.outbox <- result:
 			default:
 				v.cnn.Close()
 			}
@@ -114,9 +119,28 @@ func broadcast(srv *Server) {
 	}
 }
 
+func performStoreOperation(commandsArray []string, store map[string]string) (string, error) {
+	if len(commandsArray) < 2 {
+		return "", errors.New("Invalid size for commands array")
+	}
+	operation := commandsArray[0]
+	key := commandsArray[1]
+	var value string
+	if len(commandsArray) > 2 {
+		value = commandsArray[2]
+	}
+	switch {
+	case operation == "SET":
+		store[key] = value
+		return "Value is set !!", nil
+	default:
+		return "", nil
+	}
+}
+
 func writer(peer *Peer) {
 	for value := range peer.outbox {
-		_, err := peer.cnn.Write([]byte(peer.cnn.RemoteAddr().String() + strings.Join(value, " ")))
+		_, err := peer.cnn.Write([]byte(peer.cnn.LocalAddr().String() + value))
 		if err != nil {
 			slog.Error("Got error while writing for peer", slog.Any(":", peer.cnn))
 			peer.cnn.Close()
